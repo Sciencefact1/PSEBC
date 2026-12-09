@@ -5,6 +5,7 @@ import {
   RULES,
   assertTransition,
   formatUkPhone,
+  isApprovedAndInDate,
   isCancellable,
   type CancelPart,
   type CancelReason,
@@ -201,6 +202,13 @@ export async function acceptInvite(user: SessionUser, actor: Actor, rideId: stri
     const [driver] = await tx.select().from(drivers).where(eq(drivers.id, driverId));
     // Rule 1 is re-checked at the moment of acceptance (a check may have expired since the invite).
     if (driver?.status !== 'approved') throw forbidden('Only approved drivers can accept lifts');
+    // ACT-25: the status alone isn't enough — a check can lapse after the invite and before the expiry job runs.
+    const asDate = (d: string | null) => (d ? new Date(`${d}T00:00:00Z`) : null);
+    const inDate = isApprovedAndInDate(
+      { status: driver.status, approvedUntil: asDate(driver.approvedUntil), dbsExpiry: asDate(driver.dbsRenewalDate), insuranceExpiry: asDate(driver.insuranceExpiry) },
+      ride.pickupAt,
+    );
+    if (!inDate) throw new AppError(409, 'check_expired', 'One of your checks has expired, so you can’t accept lifts until it is renewed. Please contact the church office.');
     if (!driver.loneWorkingAckAt) throw new AppError(409, 'lone_working', 'Please confirm you have read the lone-working guidance first');
 
     assertTransition(ride.status, 'driver_found');
@@ -250,7 +258,6 @@ export async function declineInvite(user: SessionUser, actor: Actor, rideId: str
         tx,
         ['coordinator', 'admin'],
         { kind: 'unmatched', title: 'No driver for a lift', body: `Every invited driver declined the lift on ${formatWhen(ride.pickupAt)}. Latest reason: ${DECLINE_REASONS[reason]}.`, link: `/office/rides/${rideId}`, rideId },
-        { email: true },
       );
     }
     return { ok: true };
@@ -427,7 +434,7 @@ export async function recordProgress(user: SessionUser, actor: Actor, rideId: st
           link: `/office/rides/${rideId}`,
           rideId,
         },
-        { sms: true, email: true },
+        { sms: true },
       );
     }
     await audit(actor, { action: `trip.${event}`, entityType: 'ride', entityId: rideId, details: { at: now.toISOString() } }, tx);
@@ -503,7 +510,7 @@ export async function submitMemberLog(
         tx,
         ['safeguarding'],
         { kind: 'felt_unsafe', title: 'A member did not feel safe', body: `A member said they did not feel safe on the lift on ${formatWhen(ride.pickupAt)}. A concern report may follow.`, link: `/safeguarding/trips/${rideId}`, rideId },
-        { email: true, sms: true },
+        { sms: true },
       );
     }
     await maybeMarkLogged(tx, ride, actor);
