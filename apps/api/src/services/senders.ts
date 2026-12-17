@@ -119,8 +119,25 @@ export function setSenders(s: { email?: Sender | null; sms?: Sender | null } | n
   override = s;
 }
 
+/**
+ * Development: every email goes to EMAIL_REDIRECT_TO, never to the real person.
+ * The subject is marked so testers can see who it would have gone to.
+ */
+function redirected(sender: Sender): Sender {
+  const e = env();
+  if (!e.EMAIL_REDIRECT_TO || e.APP_ENV === 'production') return sender;
+  return {
+    send: (msg) => sender.send({ ...msg, to: e.EMAIL_REDIRECT_TO, subject: `[${e.APP_ENV.toUpperCase()} → ${msg.to}] ${msg.subject}` }),
+  };
+}
+
 export function emailSenderFor(): Sender | null {
   if (override && 'email' in override) return override.email ?? null;
+  const sender = configuredEmailSender();
+  return sender ? redirected(sender) : null;
+}
+
+function configuredEmailSender(): Sender | null {
   switch (env().NOTIFY_EMAIL_DRIVER) {
     case 'none':
       return null;

@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { authenticator } from 'otplib';
 import type { Express } from 'express';
+import { assertDisposableDatabase } from './support/disposable-db';
 
 const DB = process.env.TEST_DATABASE_URL ?? 'postgresql://psebc:psebc@localhost:5432/psebc_test';
 process.env.DATABASE_URL = DB;
@@ -48,6 +49,7 @@ async function login(email: string): Promise<Agent> {
 }
 
 beforeAll(async () => {
+  await assertDisposableDatabase(query);
   await query('DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await seed(() => undefined);
   app = createApp();

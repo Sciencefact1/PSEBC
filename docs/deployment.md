@@ -1,5 +1,8 @@
 # Deployment (zero budget, UK/EU hosting)
 
+> There are two environments, development and production, each with its own server, database branch and
+> secrets. Set them up with [environments.md](environments.md). This page covers what each one needs.
+
 | Piece | Free option | Region |
 | --- | --- | --- |
 | Database | **Neon** free plan | AWS London (`eu-west-2`) |

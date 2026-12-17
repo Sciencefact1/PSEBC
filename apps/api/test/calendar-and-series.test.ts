@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { authenticator } from 'otplib';
 import type { Express } from 'express';
+import { assertDisposableDatabase } from './support/disposable-db';
 
 const DB = process.env.TEST_DATABASE_URL ?? 'postgresql://psebc:psebc@localhost:5432/psebc_test';
 process.env.DATABASE_URL = DB;
@@ -68,6 +69,7 @@ const invitesFor = (rideId: string) =>
 const rideRow = (id: string) => query<{ status: string; series_id: string | null; booked_by_role: string }>(`SELECT status, series_id, booked_by_role FROM rides WHERE id = $1`, [id]).then((r) => r[0]!);
 
 beforeAll(async () => {
+  await assertDisposableDatabase(query);
   await query('DROP SCHEMA IF EXISTS drizzle CASCADE; DROP SCHEMA public CASCADE; CREATE SCHEMA public;');
   await seed(() => undefined);
   app = createApp();

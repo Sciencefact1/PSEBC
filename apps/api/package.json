@@ -9,6 +9,7 @@
     "start": "node dist/index.js",
     "db:migrate": "tsx --env-file-if-exists=.env src/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "db:stamp": "tsx --env-file-if-exists=.env src/db/environment.ts",
     "jobs:run": "tsx --env-file-if-exists=.env src/jobs/run-once.ts",
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",

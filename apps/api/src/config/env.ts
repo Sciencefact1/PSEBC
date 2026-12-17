@@ -3,6 +3,10 @@ import { parseEnabledEpics } from '@psebc/shared';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Which deployment this is. Separate from NODE_ENV: the dev server on Render also runs with NODE_ENV=production.
+  // Each database is stamped with the APP_ENV that first used it, and the API refuses to start against a
+  // database stamped for another environment (src/db/environment.ts). Required when NODE_ENV=production.
+  APP_ENV: z.enum(['development', 'production']).optional(),
   PORT: z.coerce.number().default(4000),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required (Neon connection string)'),
   JWT_SECRET: z.string().min(24, 'JWT_SECRET must be at least 24 characters'),
@@ -31,6 +35,8 @@ const schema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   EMAIL_FROM: z.string().optional().default('PSEBC Lifts <no-reply@example.org>'),
   EMAIL_REPLY_TO: z.string().optional().default(''),
+  // Optional, development only: send every email here instead of to the real recipient (the subject says who it was for).
+  EMAIL_REDIRECT_TO: z.string().optional().default(''),
   // Web Push (phone/desktop alerts with sound when the app is closed). Generate with `npx web-push generate-vapid-keys`.
   VAPID_PUBLIC_KEY: z.string().optional().default(''),
   VAPID_PRIVATE_KEY: z.string().optional().default(''),
@@ -53,15 +59,23 @@ const schema = z.object({
     .default('false')
     .transform((v) => v === 'true'),
 }).superRefine((e, ctx) => {
+  if (e.NODE_ENV === 'production' && !e.APP_ENV)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['APP_ENV'], message: 'Set APP_ENV to "production" or "development" on every deployed server' });
+  // Real servers and laptops only: the test suite runs the real drivers against fake network calls.
+  const appEnv = e.APP_ENV ?? 'development';
+  const guardDev = appEnv === 'development' && e.NODE_ENV !== 'test';
+  if (guardDev && e.NOTIFY_SMS_DRIVER === 'webhook')
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['NOTIFY_SMS_DRIVER'], message: 'Real texts are not sent from development: use NOTIFY_SMS_DRIVER=console' });
   if (e.NOTIFY_EMAIL_DRIVER === 'resend' && !e.RESEND_API_KEY) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['RESEND_API_KEY'], message: 'RESEND_API_KEY is required when NOTIFY_EMAIL_DRIVER=resend' });
   if ((e.NOTIFY_EMAIL_DRIVER === 'resend' || e.NOTIFY_EMAIL_DRIVER === 'smtp') && /@example\.org>?$/.test(e.EMAIL_FROM))
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['EMAIL_FROM'], message: 'Set EMAIL_FROM to an address on your verified sending domain' });
   if (e.NOTIFY_EMAIL_DRIVER === 'smtp' && !e.SMTP_HOST) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['SMTP_HOST'], message: 'SMTP_HOST is required when NOTIFY_EMAIL_DRIVER=smtp' });
   if ((e.NOTIFY_EMAIL_DRIVER === 'webhook' || e.NOTIFY_SMS_DRIVER === 'webhook') && !e.NOTIFY_WEBHOOK_URL)
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['NOTIFY_WEBHOOK_URL'], message: 'NOTIFY_WEBHOOK_URL is required when a notify driver is "webhook"' });
-});
+}).transform((e) => ({ ...e, APP_ENV: e.APP_ENV ?? ('development' as const) }));
 
 export type Env = z.infer<typeof schema>;
+export type AppEnv = Env['APP_ENV'];
 
 let cached: Env | null = null;
 
