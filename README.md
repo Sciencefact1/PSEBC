@@ -21,6 +21,12 @@ packages/
 docs/           Architecture, acceptance-criteria check, deployment, admin guide
 ```
 
+## Environments
+
+Development (`develop` branch, Neon `dev` branch, test data) and production (`main`, live data) are fully
+separate, and the API refuses to run against the other environment's database. See
+[docs/environments.md](docs/environments.md).
+
 ## Releases: switching epics on
 
 All seven epics are in this codebase. The API setting `ENABLED_EPICS` decides which are live in a

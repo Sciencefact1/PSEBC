@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { normaliseUkPhone } from '@psebc/shared';
 import { encryptJson } from '../lib/crypto';
 import { closeDb, db, withTx } from './client';
+import { readStamp } from './environment';
 import { migrate } from './migrate';
 import { documents, drivers, members, users } from './schema';
 
@@ -16,6 +17,8 @@ export async function seed(log: (m: string) => void = console.log) {
     throw new Error('Refusing to seed in production without --force');
   }
   await migrate(log);
+  // Demo logins with a known password must never reach the live database, --force or not.
+  if ((await readStamp()) === 'production') throw new Error('Refusing to seed: this is the PRODUCTION database');
   const password = process.env.SEED_PASSWORD ?? 'ChangeMe-2026!';
   const passwordHash = await bcrypt.hash(password, 10);
   const [existing] = await db.select({ n: count() }).from(users);

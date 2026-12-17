@@ -53,6 +53,11 @@ export function createApp() {
   });
 
   // Which epics this deployment has switched on, so the web app can hide what isn't live. Public, no personal data.
+  // Which environment this is, so the web app can mark non-production screens. Public, no personal data.
+  app.get('/api/environment', (_req, res) => {
+    res.json({ environment: env().APP_ENV });
+  });
+
   app.get('/api/release', (_req, res) => {
     res.json(release());
   });

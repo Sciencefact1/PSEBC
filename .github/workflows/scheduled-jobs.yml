@@ -1,7 +1,10 @@
 # Runs the background checks (unmatched alerts, 72-hour log timeout, DBS/insurance
 # expiry, reminders, data retention) every 10 minutes by calling the API.
 # Needed when the API host sleeps when idle (e.g. Render free tier).
-# Set repository secrets API_BASE_URL (e.g. https://psebc-api.onrender.com) and JOBS_SECRET.
+#
+# Production: repository secrets API_BASE_URL (e.g. https://app.princesstreetchurch.org) and JOBS_SECRET.
+# Development (optional): API_BASE_URL_DEV and JOBS_SECRET_DEV. The dev step is skipped until both are set.
+# Each server has its own JOBS_SECRET, so a dev secret can never trigger production jobs.
 name: Scheduled jobs
 
 on:
@@ -10,11 +13,24 @@ on:
   workflow_dispatch:
 
 jobs:
-  run:
+  production:
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger jobs
+      - name: Trigger production jobs
         run: |
           curl --fail --silent --show-error --max-time 120 \
             -X POST "${{ secrets.API_BASE_URL }}/api/jobs/run" \
             -H "x-jobs-secret: ${{ secrets.JOBS_SECRET }}"
+
+  development:
+    runs-on: ubuntu-latest
+    env:
+      API_BASE_URL_DEV: ${{ secrets.API_BASE_URL_DEV }}
+      JOBS_SECRET_DEV: ${{ secrets.JOBS_SECRET_DEV }}
+    steps:
+      - name: Trigger development jobs
+        if: env.API_BASE_URL_DEV != '' && env.JOBS_SECRET_DEV != ''
+        run: |
+          curl --fail --silent --show-error --max-time 120 \
+            -X POST "$API_BASE_URL_DEV/api/jobs/run" \
+            -H "x-jobs-secret: $JOBS_SECRET_DEV"

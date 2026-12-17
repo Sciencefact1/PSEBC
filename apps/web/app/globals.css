@@ -241,3 +241,6 @@ table.data a { font-weight: 500; }
 .cal-key i { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line); background: var(--surface); display: inline-block; }
 .cal-key i.on { background: var(--pine); border-color: var(--pine); }
 .cal-key i.locked { background: var(--mist); border: 1.5px dashed var(--pine); }
+
+/* Non-production servers (components/environment-banner.tsx). */
+.env-banner { background: #B45309; color: #fff; text-align: center; font-size: 14px; font-weight: 600; padding: 6px 12px; }

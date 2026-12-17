@@ -1,7 +1,9 @@
 import { closeDb } from '../db/client';
+import { checkDatabaseEnvironment } from '../db/environment';
 import { runAll } from './tasks';
 
-runAll()
+checkDatabaseEnvironment()
+  .then(() => runAll())
   .then((r) => console.log(JSON.stringify(r, null, 2)))
   .catch((e) => {
     console.error(e);
