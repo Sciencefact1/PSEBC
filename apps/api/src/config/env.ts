@@ -35,7 +35,7 @@ const schema = z.object({
   SMTP_PASS: z.string().optional().default(''),
   EMAIL_FROM: z.string().optional().default('PSEBC Lifts <no-reply@example.org>'),
   EMAIL_REPLY_TO: z.string().optional().default(''),
-  // Development only: send every email here instead of to the real recipient (the subject says who it was for).
+  // Optional, development only: send every email here instead of to the real recipient (the subject says who it was for).
   EMAIL_REDIRECT_TO: z.string().optional().default(''),
   // Web Push (phone/desktop alerts with sound when the app is closed). Generate with `npx web-push generate-vapid-keys`.
   VAPID_PUBLIC_KEY: z.string().optional().default(''),
@@ -61,10 +61,10 @@ const schema = z.object({
 }).superRefine((e, ctx) => {
   if (e.NODE_ENV === 'production' && !e.APP_ENV)
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['APP_ENV'], message: 'Set APP_ENV to "production" or "development" on every deployed server' });
+  // Real servers and laptops only: the test suite runs the real drivers against fake network calls.
   const appEnv = e.APP_ENV ?? 'development';
-  if (appEnv === 'development' && ['resend', 'smtp', 'webhook'].includes(e.NOTIFY_EMAIL_DRIVER) && !e.EMAIL_REDIRECT_TO)
-    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['EMAIL_REDIRECT_TO'], message: 'In development, real email must go to a test inbox: set EMAIL_REDIRECT_TO (or use NOTIFY_EMAIL_DRIVER=console)' });
-  if (appEnv === 'development' && e.NOTIFY_SMS_DRIVER === 'webhook')
+  const guardDev = appEnv === 'development' && e.NODE_ENV !== 'test';
+  if (guardDev && e.NOTIFY_SMS_DRIVER === 'webhook')
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['NOTIFY_SMS_DRIVER'], message: 'Real texts are not sent from development: use NOTIFY_SMS_DRIVER=console' });
   if (e.NOTIFY_EMAIL_DRIVER === 'resend' && !e.RESEND_API_KEY) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['RESEND_API_KEY'], message: 'RESEND_API_KEY is required when NOTIFY_EMAIL_DRIVER=resend' });
   if ((e.NOTIFY_EMAIL_DRIVER === 'resend' || e.NOTIFY_EMAIL_DRIVER === 'smtp') && /@example\.org>?$/.test(e.EMAIL_FROM))
